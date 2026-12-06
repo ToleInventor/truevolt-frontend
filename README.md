@@ -1,17 +1,44 @@
-TrueVolt is a responsive storefront demo built with React, Vite, and TanStack Router.
+TrueVolt is a responsive storefront built with React, Vite, TanStack Router, and a Flask API.
 
-## TrueVolt storefront demo
+## Run locally
 
-The storefront uses local mock data so the shopping flow can be explored without a backend. Search and collection filters, cart quantities, wishlist items, demo orders, and the demo sign-in session are saved in this browser only. Sign in accepts any valid email and a password of at least eight characters; passwords are never saved. Checkout creates a local demo order and does not collect payment details.
+The storefront and Flask API run as separate processes. The frontend proxies `/api` requests to `http://127.0.0.1:5000`.
 
-# Getting Started
+1. Install the backend requirements in your Python environment:
 
-To run this application:
+   ```bash
+   python -m pip install -r backend/requirements.txt
+   ```
 
-```bash
-npm install
-npm run dev
-```
+2. Create `backend/.env` with a private signing key. Do not commit this file:
+
+   ```dotenv
+   SECRET_KEY=replace-with-a-long-random-secret
+   JWT_EXPIRES_HOURS=24
+   DATABASE_URL=sqlite:///truevolt.db
+   ```
+
+   `DATABASE_URL` is optional; the default is a SQLite database. The API initializes its tables and catalog at startup.
+
+3. Start the Flask API from the workspace root:
+
+   ```bash
+   python backend/app.py
+   ```
+
+4. In a separate terminal, start the frontend:
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+## Store behavior
+
+The catalog is loaded from Flask, with the bundled sample catalog available if the API is offline. Signup and login use the Flask API. Passwords are hashed with bcrypt; access tokens are signed server-side. Authenticated carts, wishlists, and order history are stored in the database. Guest carts remain in the browser and are merged into the account when signed in. Orders use server-side prices and stock checks, decrement inventory, and are visible only to the account that placed them.
+
+Checkout records an order but does not collect or process payment. A payment provider and shipping-address collection have not been configured.
 
 # Building For Production
 

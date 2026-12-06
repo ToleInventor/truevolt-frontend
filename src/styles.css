@@ -15,3 +15,91 @@ body {
   margin: 0;
 }
 
+.backendStatusPage {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+  background: #f4f6f2;
+  color: #17241f;
+  text-align: center;
+}
+
+.backendStatusPage > p {
+  color: #52635a;
+}
+
+.backendStatusContent {
+  width: min(100%, 460px);
+}
+
+.backendStatusCode {
+  color: #a03b2b;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.backendStatusContent h1 {
+  margin: 12px 0;
+  font-size: 30px;
+}
+
+.backendStatusContent p {
+  color: #52635a;
+  line-height: 1.6;
+}
+
+.backendStatusContent button {
+  margin-top: 12px;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 6px;
+  background: #17473d;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.catalogPagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+  color: #65766d;
+  font-size: 13px;
+}
+
+.catalogPaginationControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #234a3e;
+  font-weight: 700;
+}
+
+.catalogPaginationControls button {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid #d5dfd8;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  cursor: pointer;
+}
+
+.catalogPaginationControls button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+@media (max-width: 520px) {
+  .catalogPagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+

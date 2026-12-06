@@ -4,7 +4,6 @@ import {
   IoArrowBack,
   IoArrowForward,
   IoBagHandleOutline,
-  IoCheckmarkCircleOutline,
   IoFlashOutline,
   IoGridOutline,
   IoHeartOutline,
@@ -16,7 +15,7 @@ import {
   IoShieldCheckmark,
   IoPaperPlane,
 } from 'react-icons/io5'
-import type { Product, StoreCategory, StoreCollection } from './mockData'
+import type { Product, StoreCategory, StoreCollection } from './catalogTypes'
 import { ProductCard } from './ProductCard'
 import { StoreImage } from './StoreImage'
 
@@ -367,28 +366,28 @@ export function StoreFooter({ onNavigateCollection }: StoreFooterProps) {
       <section className="footerAssurance">
         <div>
           <IoPaperPlane />
-          <strong>Fast Delivery</strong>
-          <span>Quick and reliable shipping</span>
+          <strong>Products from the catalog</strong>
+          <span>Listings are managed by the store team</span>
         </div>
         <div>
           <IoShieldCheckmark />
-          <strong>Secure Checkout</strong>
-          <span>Your payments are protected</span>
+          <strong>Account-saved items</strong>
+          <span>Your cart and wishlist sync to your account</span>
         </div>
         <div>
           <IoRefreshOutline />
-          <strong>Easy Returns</strong>
-          <span>Hassle-free returns</span>
+          <strong>Order history</strong>
+          <span>Review orders from your account</span>
         </div>
         <div>
           <IoBagHandleOutline />
-          <strong>Customer Support</strong>
-          <span>We are here to help</span>
+          <strong>Payments unavailable</strong>
+          <span>No payment is collected at checkout</span>
         </div>
       </section>
 
       <footer className="storeFooter">
-        <span>© {new Date().getFullYear()} TrueVolt. Demo storefront.</span>
+        <span>© {new Date().getFullYear()} PrimeCart.</span>
         <button
           type="button"
           onClick={() => onNavigateCollection('all')}
@@ -410,7 +409,7 @@ export function AuthBanner({
   return (
     <section className="authBanner" aria-label="Create an account or sign in">
       <div className="authContent">
-        <span className="authEyebrow">Welcome to TrueVolt</span>
+        <span className="authEyebrow">Welcome to PrimeCart</span>
         <h2>Create an account or sign in</h2>
         <p>
           Save your wishlist, track orders, check out faster and get access to
@@ -433,7 +432,7 @@ export function AuthBanner({
           </button>
         </div>
         <small className="authNote">
-          Demo experience · no real account or payment required.
+          Your account is managed by PrimeCart. Payment processing is not enabled.
         </small>
       </div>
       <div className="authVisual">
@@ -495,26 +494,5 @@ export function MobileBottomNav({
         <span>Account</span>
       </button>
     </nav>
-  )
-}
-
-export function CheckoutSuccess({
-  orderNumber,
-  onClose,
-}: {
-  orderNumber: string
-  onClose: () => void
-}) {
-  return (
-    <div className="checkoutSuccess" role="status">
-      <IoCheckmarkCircleOutline />
-      <div>
-        <strong>Order {orderNumber} confirmed</strong>
-        <span>Your demo order has been saved on this device.</span>
-      </div>
-      <button type="button" onClick={onClose}>
-        Continue shopping
-      </button>
-    </div>
   )
 }

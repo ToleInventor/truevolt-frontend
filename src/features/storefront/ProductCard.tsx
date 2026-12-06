@@ -4,7 +4,7 @@ import {
   IoHeartOutline,
   IoStar,
 } from 'react-icons/io5'
-import type { Product } from './mockData'
+import type { Product } from './catalogTypes'
 import { StoreImage } from './StoreImage'
 
 type ProductCardProps = {

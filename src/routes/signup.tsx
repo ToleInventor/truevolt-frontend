@@ -11,7 +11,8 @@ import {
   IoCheckmarkCircleOutline
 } from 'react-icons/io5'
 
-import { startMockSession } from '../lib/mockAuth'
+import { ApiError, apiRequest } from '../lib/api'
+import { startAuthSession } from '../lib/authSession'
 import { toastSuccess } from '../lib/toast'
 import '../App.css'
 
@@ -30,8 +31,9 @@ function SignupPage() {
   const [agreeToTerms, setAgreeToTerms] = useState(false)
   const [policyTopic, setPolicyTopic] = useState<'terms' | 'privacy' | null>(null)
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
 
@@ -55,6 +57,11 @@ function SignupPage() {
       return
     }
 
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      setError('Password must include at least one letter and one number.')
+      return
+    }
+
     if (password !== confirmPassword) {
       setError('Passwords do not match.')
       return
@@ -65,16 +72,32 @@ function SignupPage() {
       return
     }
 
-    startMockSession(email, fullName)
-    toastSuccess('Account created', 'Your local demo account is ready.')
-    navigate({ to: '/' })
-  }
-
-  const handleDemoSignup = () => {
-    setError('')
-    startMockSession('demo@truevolt.com', 'Demo Shopper')
-    toastSuccess('Demo account ready', 'You are signed in as Demo Shopper.')
-    navigate({ to: '/' })
+    setIsSubmitting(true)
+    try {
+      const result = await apiRequest<{
+        user: { id: string; email: string; name: string }
+      }>('/auth/signup', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, name: fullName }),
+      })
+      startAuthSession(result.user)
+      toastSuccess('Account created', 'Your PrimeCart account is ready.')
+      await navigate({ to: '/' })
+    } catch (requestError) {
+      const fieldErrors =
+        requestError instanceof ApiError
+          ? Object.values(requestError.fields ?? {})
+          : []
+      setError(
+        fieldErrors.length
+          ? fieldErrors.join(' ')
+          : requestError instanceof Error
+            ? requestError.message
+            : 'We could not create your account. Please try again.',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -82,12 +105,12 @@ function SignupPage() {
       <section className="authCard">
         <div className="authCardHeader">
           <Link to="/" className="authLogo">
-            True<span>Volt.</span>
+            Prime<span>Cart.</span>
           </Link>
 
           <h1>Create your account</h1>
           <p>
-            Join the TrueVolt demo to save your wishlist, track orders and check
+            Join PrimeCart to save your wishlist, track orders and check
             out faster.
           </p>
         </div>
@@ -245,31 +268,20 @@ function SignupPage() {
           {policyTopic && (
             <p className="authPolicyNotice" role="status">
               {policyTopic === 'terms'
-                ? 'This demo is for browsing only. No real purchase or account service is provided.'
-                : 'This demo stores mock preferences and session details in your browser only. Passwords are never stored.'}
+                ? 'PrimeCart accounts support saved products and order history. Payment processing, returns, and fulfillment are not currently available.'
+                : 'PrimeCart stores your name, email, and a securely hashed password on its server. Your sign-in token is stored in this browser. Card details are not saved or sent for payment.'}
             </p>
           )}
 
           <button
             className="authSubmitButton"
             type="submit"
+            disabled={isSubmitting}
           >
-            Create account
+            {isSubmitting ? 'Creating account…' : 'Create account'}
             <IoArrowForward />
           </button>
         </form>
-
-        <div className="authDivider">
-          <span>or</span>
-        </div>
-
-        <button
-          className="authGoogleButton"
-          type="button"
-          onClick={handleDemoSignup}
-        >
-          Continue with demo account
-        </button>
 
         <p className="authSwitch">
           Already have an account?{' '}
@@ -298,7 +310,7 @@ function SignupPage() {
         <div className="authSecurity">
           <IoShieldCheckmarkOutline />
           <span>
-            Demo only. Passwords are never sent or saved.
+            Passwords are securely hashed on the PrimeCart server.
           </span>
         </div>
       </section>

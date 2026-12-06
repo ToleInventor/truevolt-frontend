@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import '../App.css'
-import { endMockSession, getMockUser, type MockUser } from '../lib/mockAuth'
 import {
-  categories,
-  collectionTitles,
-  products,
-  type Product,
-  type StoreCollection,
-} from '../features/storefront/mockData'
+  endAuthSession,
+  getStoredAccountUser,
+  hasStoredAccountUser,
+  subscribeToAuthSession,
+} from '../lib/authSession'
+import type { AccountUser } from '../lib/authSession'
+import { collectionTitles } from '../features/storefront/catalogTypes'
+import type { Product, StoreCollection } from '../features/storefront/catalogTypes'
 import {
   AuthBanner,
   CategorySection,
-  CheckoutSuccess,
   HeroCarousel,
   ProductSection,
   StoreSidebar,
@@ -20,51 +20,55 @@ import {
 import {
   ProductDetailsModal,
   StoreOverlay,
-  type CartLine,
 } from '../features/storefront/StoreOverlay'
+import type { CartLine } from '../features/storefront/StoreOverlay'
 import type { StorePanel } from '../features/storefront/StorefrontHeader'
 import { StorePageLayout } from '../features/storefront/StorePageLayout'
-import { toastSuccess } from '../lib/toast'
+import {
+  loadAccountStore,
+  persistCart,
+  persistWishlist,
+} from '../lib/storeApi'
+import { useProductCatalog } from '../lib/useProductCatalog'
+import { useCategoryCatalog } from '../lib/useCategoryCatalog'
+import { toastInfo, toastSuccess } from '../lib/toast'
 
 export const Route = createFileRoute('/')({
   component: Home,
 })
 
-function readStored<T>(key: string, fallback: T): T {
-  if (typeof window === 'undefined') return fallback
-  const savedValue = window.localStorage.getItem(key)
-  if (!savedValue) return fallback
-
-  try {
-    return JSON.parse(savedValue) as T
-  } catch {
-    window.localStorage.removeItem(key)
-    return fallback
-  }
-}
-
 function Home() {
   const navigate = useNavigate()
-  const [user, setUser] = useState<MockUser | null>(() => getMockUser())
-  const [cart, setCart] = useState<CartLine[]>(() =>
-    readStored('truevolt_mock_cart', []),
-  )
-  const [wishlist, setWishlist] = useState<number[]>(() =>
-    readStored('truevolt_mock_wishlist', []),
-  )
+  const products = useProductCatalog()
+  const categories = useCategoryCatalog()
+  const [user, setUser] = useState<AccountUser | null>(() => getStoredAccountUser())
+  const [cart, setCart] = useState<CartLine[]>([])
+  const [wishlist, setWishlist] = useState<number[]>([])
   const [panel, setPanel] = useState<StorePanel | null>(null)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
-  const [confirmedOrder, setConfirmedOrder] = useState<string | null>(null)
+
+  useEffect(() =>
+    subscribeToAuthSession(() => setUser(getStoredAccountUser())),
+  [])
 
   useEffect(() => {
-    window.localStorage.setItem('truevolt_mock_cart', JSON.stringify(cart))
-    window.dispatchEvent(new Event('truevolt:store-updated'))
-  }, [cart])
-
-  useEffect(() => {
-    window.localStorage.setItem('truevolt_mock_wishlist', JSON.stringify(wishlist))
-    window.dispatchEvent(new Event('truevolt:store-updated'))
-  }, [wishlist])
+    let active = true
+    loadAccountStore()
+      .then((store) => {
+        if (!active) return
+        setCart(store.cart)
+        setWishlist(store.wishlist)
+      })
+      .catch((error: unknown) => {
+        toastInfo(
+          'Your saved items could not be loaded',
+          error instanceof Error ? error.message : 'Please try again.',
+        )
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const navigateCollection = (nextCollection: StoreCollection) => {
     if (nextCollection === 'deals') {
@@ -95,38 +99,77 @@ function Home() {
     })
   }
 
+  const saveCart = async (nextCart: CartLine[]) => {
+    try {
+      const savedCart = await persistCart(nextCart)
+      setCart(savedCart)
+    } catch (error) {
+      toastInfo(
+        'Cart could not be updated',
+        error instanceof Error ? error.message : 'Please try again.',
+      )
+      if (!hasStoredAccountUser()) void navigate({ to: '/login' })
+    }
+  }
+
   const addToCart = (product: Product) => {
     if (product.stock < 1) return
-
-    setCart((current) => {
-      const existingLine = current.find((line) => line.productId === product.id)
-      return existingLine
-        ? current.map((line) =>
-            line.productId === product.id
-              ? { ...line, quantity: Math.min(line.quantity + 1, product.stock) }
-              : line,
-          )
-        : [...current, { productId: product.id, quantity: 1 }]
-    })
-    toastSuccess(product.name, `${product.name} Added to cart successfully!🎉🎉`)
+    if (!hasStoredAccountUser()) {
+      toastInfo('Sign in to save your cart', 'Your cart is stored with your PrimeCart account.')
+      void navigate({ to: '/login' })
+      return
+    }
+    const existing = cart.find((line) => line.productId === product.id)
+    const nextCart = existing
+      ? cart.map((line) =>
+          line.productId === product.id
+            ? { ...line, quantity: Math.min(line.quantity + 1, product.stock) }
+            : line,
+        )
+      : [...cart, { productId: product.id, quantity: 1 }]
+    void persistCart(nextCart)
+      .then(setCart)
+      .then(() => toastSuccess('Added to your cart', product.name))
+      .catch((error: unknown) =>
+        toastInfo(
+          'Cart could not be updated',
+          error instanceof Error ? error.message : 'Please try again.',
+        ),
+      )
   }
 
   const toggleWishlist = (product: Product) => {
+    if (!hasStoredAccountUser()) {
+      toastInfo('Sign in to save favorites', 'Your wishlist is stored with your PrimeCart account.')
+      void navigate({ to: '/login' })
+      return
+    }
     const wasSaved = wishlist.includes(product.id)
-    setWishlist((current) =>
-      wasSaved
-        ? current.filter((id) => id !== product.id)
-        : [...current, product.id],
-    )
-    toastSuccess(
-      wasSaved ? 'Removed from wishlist' : 'Saved for later',
-      product.name,
-    )
+    const nextWishlist = wasSaved
+      ? wishlist.filter((id) => id !== product.id)
+      : [...wishlist, product.id]
+    void persistWishlist(nextWishlist)
+      .then(setWishlist)
+      .then(() =>
+        toastSuccess(
+          wasSaved ? 'Removed from wishlist' : 'Saved for later',
+          product.name,
+        ),
+      )
+      .catch((error: unknown) =>
+        toastInfo(
+          'Wishlist could not be updated',
+          error instanceof Error ? error.message : 'Please try again.',
+        ),
+      )
   }
 
   const handleLogout = () => {
-    endMockSession()
+    endAuthSession()
     setUser(null)
+    setCart([])
+    setWishlist([])
+    setPanel(null)
   }
 
   const openAccount = () => {
@@ -138,24 +181,10 @@ function Home() {
     void navigate({ to: '/login' })
   }
 
-  const handleCheckout = () => {
-    if (cart.length === 0) return
-    const orderNumber = `TV-${Date.now().toString().slice(-6)}`
-    const orders = readStored<string[]>('truevolt_mock_orders', [])
-    window.localStorage.setItem(
-      'truevolt_mock_orders',
-      JSON.stringify([...orders, orderNumber]),
-    )
-    setCart([])
-    setPanel(null)
-    setConfirmedOrder(orderNumber)
-    toastSuccess('Order placed', `${orderNumber} · Demo order confirmed`)
-  }
-
   return (
     <StorePageLayout
       active="home"
-      title="TrueVolt home"
+      title="PrimeCart home"
       onAccount={openAccount}
       onNotifications={() => setPanel('notifications')}
       onSignOut={handleLogout}
@@ -168,13 +197,6 @@ function Home() {
       )}
 
       <HeroCarousel products={products} onShop={setSelectedProduct} />
-
-      {confirmedOrder && (
-        <CheckoutSuccess
-          orderNumber={confirmedOrder}
-          onClose={() => setConfirmedOrder(null)}
-        />
-      )}
 
       <div className="pageLayout">
         <StoreSidebar
@@ -207,9 +229,9 @@ function Home() {
         <StoreOverlay
           cart={cart}
           onAddToCart={addToCart}
-          onChangeQuantity={(productId, change) =>
-            setCart((current) =>
-              current.flatMap((line) => {
+          onChangeQuantity={(productId, change) => {
+            void saveCart(
+              cart.flatMap((line) => {
                 if (line.productId !== productId) return [line]
                 const product = products.find((item) => item.id === productId)
                 const quantity = Math.min(
@@ -219,14 +241,20 @@ function Home() {
                 return quantity > 0 ? [{ ...line, quantity }] : []
               }),
             )
-          }
-          onCheckout={handleCheckout}
+          }}
           onClose={() => setPanel(null)}
           onRemoveFromCart={(productId) =>
-            setCart((current) => current.filter((line) => line.productId !== productId))
+            void saveCart(cart.filter((line) => line.productId !== productId))
           }
           onRemoveFromWishlist={(productId) =>
-            setWishlist((current) => current.filter((id) => id !== productId))
+            void persistWishlist(wishlist.filter((id) => id !== productId))
+              .then(setWishlist)
+              .catch((error: unknown) =>
+                toastInfo(
+                  'Wishlist could not be updated',
+                  error instanceof Error ? error.message : 'Please try again.',
+                ),
+              )
           }
           panel={panel}
           products={products}

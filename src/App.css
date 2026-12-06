@@ -2218,6 +2218,226 @@ a {
   text-align: center;
 }
 
+.checkoutDrawerBody {
+  padding-top: 12px;
+}
+
+.checkoutFormWrap {
+  display: grid;
+  gap: 16px;
+}
+
+.checkoutBackButton {
+  justify-self: start;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.checkoutBackButton:hover {
+  background: transparent;
+  color: var(--primary);
+}
+
+.checkoutForm,
+.checkoutSection {
+  display: grid;
+  gap: 14px;
+}
+
+.checkoutSection {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.checkoutSection h3 {
+  margin: 0;
+  color: var(--primary);
+  font-size: 17px;
+}
+
+.checkoutForm label {
+  display: grid;
+  gap: 6px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.checkoutForm input {
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.checkoutForm input:focus {
+  border-color: var(--secondary);
+  outline: 2px solid color-mix(in srgb, var(--secondary) 20%, transparent);
+}
+
+.checkoutFormRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.checkoutCardPreview {
+  display: grid;
+  min-height: 190px;
+  gap: 18px;
+  padding: 20px;
+  overflow: hidden;
+  border: 1px solid #ffffff36;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 85% 15%, #ffffff38, transparent 38%),
+    linear-gradient(135deg, #173b45, #286e68 55%, #172f49);
+  box-shadow: 0 16px 30px #153a3526;
+  color: #fff;
+}
+
+.checkoutCardPreview.brand-visa {
+  background:
+    radial-gradient(ellipse at 85% 15%, #ffffff38, transparent 38%),
+    linear-gradient(135deg, #172b57, #315db5 55%, #171f48);
+}
+
+.checkoutCardPreview.brand-mastercard {
+  background:
+    radial-gradient(ellipse at 85% 15%, #ffffff38, transparent 38%),
+    linear-gradient(135deg, #40221c, #a94830 55%, #371e3a);
+}
+
+.checkoutCardPreview.brand-american-express {
+  background:
+    radial-gradient(ellipse at 85% 15%, #ffffff38, transparent 38%),
+    linear-gradient(135deg, #164963, #167d9c 55%, #193c66);
+}
+
+.checkoutCardPreview.brand-discover {
+  background:
+    radial-gradient(ellipse at 85% 15%, #ffffff38, transparent 38%),
+    linear-gradient(135deg, #45322a, #a46b2f 55%, #5b3324);
+}
+
+.checkoutCardTop,
+.checkoutCardBottom {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.checkoutCardTop > span:first-child {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+
+.checkoutCardBrand {
+  max-width: 45%;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.checkoutCardChip {
+  width: 38px;
+  height: 28px;
+  border: 1px solid #f4d28caa;
+  border-radius: 6px;
+  background:
+    linear-gradient(90deg, transparent 47%, #f4d28c88 48%, #f4d28c88 51%, transparent 52%),
+    linear-gradient(0deg, transparent 46%, #f4d28c88 47%, #f4d28c88 53%, transparent 54%),
+    #f4d28c55;
+}
+
+.checkoutCardNumber {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(17px, 5vw, 22px);
+  letter-spacing: .12em;
+}
+
+.checkoutCardBottom {
+  align-items: end;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.checkoutCardBottom > span {
+  display: grid;
+  gap: 4px;
+}
+
+.checkoutCardBottom small {
+  color: #ffffffa8;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.checkoutCardNumberField {
+  position: relative;
+}
+
+.checkoutCardNumberField input {
+  padding-right: 115px;
+}
+
+.checkoutBrandBadge {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  max-width: 100px;
+  overflow: hidden;
+  transform: translateY(-50%);
+  color: var(--secondary);
+  font-size: 10px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.checkoutPaymentNotice,
+.checkoutFormNotice {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.checkoutFormNotice {
+  background: #e8f7ef;
+  color: #17613f;
+  font-weight: 700;
+}
+
+.checkoutFormError {
+  margin: 0;
+  color: #b42318;
+  font-size: 12px;
+}
+
+.checkoutPrivacyNote {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .drawerEmpty {
   display: flex;
   min-height: 260px;
@@ -2438,51 +2658,6 @@ a {
   font-size: 14px;
 }
 
-.checkoutSuccess {
-  position: fixed;
-  top: 20px;
-  right: 20px;
-  z-index: 90;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: min(500px, calc(100vw - 40px));
-  padding: 15px 18px;
-  border: 1px solid #b7e5d5;
-  border-radius: var(--radius);
-  background: #f1fbf7;
-  box-shadow: var(--shadow);
-}
-
-.checkoutSuccess > svg {
-  flex: 0 0 auto;
-  color: var(--secondary);
-  font-size: 25px;
-}
-
-.checkoutSuccess > div {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.checkoutSuccess strong {
-  color: var(--primary);
-  font-size: 13px;
-}
-
-.checkoutSuccess span {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.checkoutSuccess button {
-  color: var(--secondary);
-  font-size: 12px;
-  font-weight: 700;
-}
-
 .storeFooter {
   display: flex;
   justify-content: space-between;
@@ -2542,11 +2717,6 @@ a {
     text-align: center;
   }
 
-  .checkoutSuccess {
-    top: 10px;
-    right: 10px;
-    max-width: calc(100vw - 20px);
-  }
 }
 
 /* Multi-page storefront */
@@ -4434,5 +4604,136 @@ body {
 
   .authCard {
     border-radius: 22px;
+  }
+}
+.accountPayout {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+}
+
+.accountPayout h3 {
+  margin: 0 0 4px;
+}
+
+.accountPayout p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.payoutCardForm {
+  display: grid;
+  gap: 14px;
+}
+
+.payoutCardForm label {
+  display: grid;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.payoutCardForm input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.payoutCardForm input[aria-invalid='true'] {
+  border-color: #b42318;
+}
+
+.payoutCardNumberInput {
+  position: relative;
+  display: block;
+}
+
+.payoutCardNumberInput input {
+  padding-right: 100px;
+}
+
+.payoutBrandBadge {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  padding: 3px 8px;
+  transform: translateY(-50%);
+  border-radius: var(--radius-full);
+  background: var(--surface-alt);
+  font-size: 12px;
+}
+
+.payoutFormRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.payoutFieldError {
+  color: #b42318;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.payoutStatus,
+.payoutVerified {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.payoutVerified {
+  color: var(--secondary);
+}
+
+.payoutSubmitButton,
+.payoutUnavailableButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--white);
+  font-weight: 700;
+}
+
+.payoutSubmitButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.payoutUnavailableButton {
+  width: 100%;
+  background: var(--secondary);
+}
+
+.payoutSpinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: payoutSpin 0.7s linear infinite;
+}
+
+@keyframes payoutSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 480px) {
+  .payoutFormRow {
+    grid-template-columns: 1fr;
   }
 }

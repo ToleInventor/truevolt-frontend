@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import type { Product } from './mockData'
+import { useNavigate } from '@tanstack/react-router'
+import type { Product } from './catalogTypes'
 import {
-  readWishlist,
+  addCartItem,
+  loadWishlist,
   subscribeToStore,
-  toggleMockWishlist,
-  addMockCartItem,
-} from '../../lib/mockStore'
-import { toastSuccess } from '../../lib/toast'
+  toggleWishlistItem,
+} from '../../lib/storeApi'
+import { hasStoredAccountUser } from '../../lib/authSession'
+import { toastInfo, toastSuccess } from '../../lib/toast'
 import { ProductCard } from './ProductCard'
 import { ProductDetailsModal } from './StoreOverlay'
 
@@ -19,25 +21,67 @@ export function StoreProductGrid({
   emptyTitle?: string
   emptyMessage?: string
 }) {
-  const [wishlist, setWishlist] = useState<number[]>(() => readWishlist())
+  const navigate = useNavigate()
+  const [wishlist, setWishlist] = useState<number[]>([])
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
 
   useEffect(() => {
-    const updateWishlist = () => setWishlist(readWishlist())
-    return subscribeToStore(updateWishlist)
+    let active = true
+    const updateWishlist = () =>
+      loadWishlist()
+        .then((ids) => {
+          if (active) setWishlist(ids)
+        })
+        .catch((error: unknown) =>
+          toastInfo(
+            'Wishlist could not be loaded',
+            error instanceof Error ? error.message : 'Please try again.',
+          ),
+        )
+    void updateWishlist()
+    const unsubscribe = subscribeToStore(() => void updateWishlist())
+    return () => {
+      active = false
+      unsubscribe()
+    }
   }, [])
 
   const addToCart = (product: Product) => {
-    addMockCartItem(product)
-    toastSuccess('Added to your bag', product.name)
+    if (!hasStoredAccountUser()) {
+      toastInfo('Sign in to save your cart', 'Your cart is stored with your PrimeCart account.')
+      void navigate({ to: '/login' })
+      return
+    }
+    void addCartItem(product)
+      .then(() => toastSuccess('Added to your cart', product.name))
+      .catch((error: unknown) =>
+        toastInfo(
+          'Cart could not be updated',
+          error instanceof Error ? error.message : 'Please try again.',
+        ),
+      )
   }
 
   const toggleWishlist = (product: Product) => {
-    const added = toggleMockWishlist(product)
-    toastSuccess(
-      added ? 'Saved for later' : 'Removed from wishlist',
-      product.name,
-    )
+    if (!hasStoredAccountUser()) {
+      toastInfo('Sign in to save favorites', 'Your wishlist is stored with your PrimeCart account.')
+      void navigate({ to: '/login' })
+      return
+    }
+    void toggleWishlistItem(product.id)
+      .then(async (added) => {
+        setWishlist(await loadWishlist())
+        toastSuccess(
+          added ? 'Saved for later' : 'Removed from wishlist',
+          product.name,
+        )
+      })
+      .catch((error: unknown) =>
+        toastInfo(
+          'Wishlist could not be updated',
+          error instanceof Error ? error.message : 'Please try again.',
+        ),
+      )
   }
 
   if (!products.length) {

@@ -13,7 +13,7 @@ import {
   IoPaperPlane,
 } from 'react-icons/io5'
 import US from 'country-flag-icons/react/3x2/US'
-import type { StoreCollection } from './mockData'
+import type { StoreCollection } from './catalogTypes'
 
 export type StorePanel = 'cart' | 'wishlist' | 'notifications' | 'account'
 
@@ -128,7 +128,7 @@ export function StorefrontHeader({
               className="logoText"
               onClick={() => navigateCollection('all')}
             >
-              True<span>Volt.</span>
+              Prime<span>Cart.</span>
             </button>
           </div>
 

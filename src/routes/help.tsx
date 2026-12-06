@@ -4,12 +4,11 @@ import {
   IoArrowForward,
   IoChatbubbleEllipsesOutline,
   IoChevronDown,
-  IoPaperPlaneOutline,
+  IoCubeOutline,
   IoRefreshOutline,
   IoShieldCheckmarkOutline,
 } from 'react-icons/io5'
 import { StorePageLayout } from '../features/storefront/StorePageLayout'
-import { toastSuccess } from '../lib/toast'
 import '../App.css'
 
 export const Route = createFileRoute('/help')({
@@ -17,39 +16,33 @@ export const Route = createFileRoute('/help')({
 })
 
 const faqs = [
-  { question: 'When will my order arrive?', answer: 'Most orders are prepared within one business day and delivered in 2–5 business days. You can use the order number in your confirmation to check the latest tracking update.' },
-  { question: 'How do returns work?', answer: 'Eligible items can be returned within 30 days of delivery, unused and in their original packaging. Start by contacting support with your order number so we can help with the next steps.' },
-  { question: 'How much is shipping?', answer: 'Standard shipping is free on orders over $50. Orders below that threshold show their shipping cost before checkout.' },
-  { question: 'Which payment methods are accepted?', answer: 'A real store would list its supported cards and payment options here. This TrueVolt frontend demo does not collect or process payment details.' },
-  { question: 'Can I change or cancel an order?', answer: 'Reach out as soon as possible. Once an order has been packed or handed to the carrier, changes may no longer be possible.' },
+  { question: 'When will my order arrive?', answer: 'Order records currently show the status saved by PrimeCart. Carrier tracking and delivery estimates are not available yet.' },
+  { question: 'How do returns work?', answer: 'Returns are not yet supported through PrimeCart. Please do not assume an order is eligible for return based on the storefront.' },
+  { question: 'Which payment methods are accepted?', answer: 'PrimeCart only accepts card payment through the use of Visa cards, America Express, Mastercard, American Express, UnionPay and Discover cards.' },
+  { question: 'Can I change or cancel an order?', answer: 'Order changes and cancellations are not available through the current storefront.' },
 ]
 
 function HelpPage() {
   const [openQuestion, setOpenQuestion] = useState(0)
-  const [email, setEmail] = useState('')
-
-  const handleContact = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      toastSuccess('Add a valid email address', 'We need it to prepare a support request.')
-      return
-    }
-    toastSuccess('Support request prepared', `We’ll follow up with ${email.trim()}. This is a demo.`)
-    setEmail('')
-  }
 
   return (
-    <StorePageLayout active="help" title="TrueVolt help center">
+    <StorePageLayout active="help" title="PrimeCart help center">
       <section className="helpHero">
         <div className="helpHeroIcon"><IoChatbubbleEllipsesOutline /></div>
         <span className="pageEyebrow">Real help, minus the runaround</span>
         <h1>How can we<br />make this easier?</h1>
         <p>Find quick answers about delivery, returns, and getting the most out of your order.</p>
-        <Link to="/orders" className="helpTrackLink">Track an order <IoArrowForward /></Link>
+        <Link
+          to="/orders"
+          search={{ order: '' }}
+          className="helpTrackLink"
+        >
+          Track an order <IoArrowForward />
+        </Link>
       </section>
 
       <section className="helpQuickLinks">
-        <Link to="/orders"><IoPaperPlaneOutline /><span><strong>Shipping &amp; delivery</strong><small>Track a package or check timing</small></span><IoArrowForward /></Link>
+        <Link to="/orders" search={{ order: '' }}><IoCubeOutline /><span><strong>Orders</strong><small>Review the latest status saved to your account</small></span><IoArrowForward /></Link>
         <button type="button" onClick={() => setOpenQuestion(1)}><IoRefreshOutline /><span><strong>Returns &amp; refunds</strong><small>Learn how easy returns work</small></span><IoArrowForward /></button>
         <button type="button" onClick={() => setOpenQuestion(3)}><IoShieldCheckmarkOutline /><span><strong>Payments &amp; security</strong><small>Understand checkout and privacy</small></span><IoArrowForward /></button>
       </section>
@@ -69,8 +62,14 @@ function HelpPage() {
       </section>
 
       <section className="helpContact">
-        <div><span className="pageEyebrow">Still need a hand?</span><h2>We’re happy to help.</h2><p>Leave your email and our demo assistant will prepare a follow-up.</p></div>
-        <form onSubmit={handleContact}><input type="email" aria-label="Email for support" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} /><button type="submit">Contact support <IoArrowForward /></button></form>
+        <div><a className="pageEyebrow" href="mailto:support@primecart.com">Need more help?</a><h2>Support contact is not available yet.</h2><p>This storefront does not currently submit support requests. Your account order history remains available on the orders page.</p></div>
+        <Link
+          to="/orders"
+          search={{ order: '' }}
+          className="helpTrackLink"
+        >
+          Review orders <IoArrowForward />
+        </Link>
       </section>
     </StorePageLayout>
   )

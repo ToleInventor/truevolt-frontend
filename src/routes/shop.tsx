@@ -1,24 +1,28 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { IoFilterOutline, IoSearchOutline } from 'react-icons/io5'
-import { StoreOverlay, type CartLine } from '../features/storefront/StoreOverlay'
+import {
+  IoChevronBack,
+  IoChevronForward,
+  IoFilterOutline,
+  IoSearchOutline,
+} from 'react-icons/io5'
+import { StoreOverlay } from '../features/storefront/StoreOverlay'
+import type { CartLine } from '../features/storefront/StoreOverlay'
 import { StorePageLayout } from '../features/storefront/StorePageLayout'
 import { StoreProductGrid } from '../features/storefront/StoreProductGrid'
 import { StoreImage } from '../features/storefront/StoreImage'
+import { collectionTitles } from '../features/storefront/catalogTypes'
+import type { StoreCollection } from '../features/storefront/catalogTypes'
+import { hasStoredAccountUser } from '../lib/authSession'
 import {
-  categories,
-  collectionTitles,
-  products,
-  type StoreCollection,
-} from '../features/storefront/mockData'
-import {
-  readCart,
-  readCartCount,
-  readMockOrders,
-  readWishlist,
+  loadAccountStore,
+  persistCart,
+  persistWishlist,
   subscribeToStore,
-} from '../lib/mockStore'
-import { toastSuccess } from '../lib/toast'
+} from '../lib/storeApi'
+import { useProductCatalog } from '../lib/useProductCatalog'
+import { useCategoryCatalog } from '../lib/useCategoryCatalog'
+import { toastInfo, toastSuccess } from '../lib/toast'
 import '../App.css'
 
 const collections: StoreCollection[] = [
@@ -30,6 +34,7 @@ const collections: StoreCollection[] = [
   'gifts',
   'wishlist',
 ]
+const productsPerPage = 12
 
 export const Route = createFileRoute('/shop')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -41,7 +46,7 @@ export const Route = createFileRoute('/shop')({
     panel:
       search.panel === 'cart' || search.panel === 'wishlist'
         ? search.panel
-        : '',
+        : undefined,
   }),
   component: ShopPage,
 })
@@ -49,26 +54,51 @@ export const Route = createFileRoute('/shop')({
 function ShopPage() {
   const navigate = useNavigate()
   const search = Route.useSearch()
+  const products = useProductCatalog()
+  const categories = useCategoryCatalog()
   const [sort, setSort] = useState('featured')
-  const [cart, setCart] = useState<CartLine[]>(() => readCart())
-  const [wishlist, setWishlist] = useState<number[]>(() => readWishlist())
+  const [currentPage, setCurrentPage] = useState(1)
+  const [cart, setCart] = useState<CartLine[]>([])
+  const [wishlist, setWishlist] = useState<number[]>([])
   const [activePanel, setActivePanel] = useState<'cart' | 'wishlist' | null>(
-    () => search.panel || null,
+    () =>
+      search.panel === 'cart' || search.panel === 'wishlist'
+        ? search.panel
+        : null,
   )
-  const [cartCount, setCartCount] = useState(() => readCartCount())
 
   useEffect(() => {
-    const syncStore = () => {
-      setCart(readCart())
-      setWishlist(readWishlist())
-      setCartCount(readCartCount())
+    let active = true
+    const syncStore = () =>
+      loadAccountStore()
+      .then((store) => {
+        if (!active) return
+        setCart(store.cart)
+        setWishlist(store.wishlist)
+      })
+      .catch((error: unknown) =>
+        toastInfo(
+          'Your cart and wishlist could not be loaded',
+          error instanceof Error ? error.message : 'Please try again.',
+        ),
+      )
+    void syncStore()
+    const unsubscribe = subscribeToStore(() => void syncStore())
+    return () => {
+      active = false
+      unsubscribe()
     }
-    return subscribeToStore(syncStore)
   }, [])
 
   useEffect(() => {
-    if (search.panel) setActivePanel(search.panel)
+    if (search.panel === 'cart' || search.panel === 'wishlist') {
+      setActivePanel(search.panel)
+    }
   }, [search.panel])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [search.category, search.collection, search.query, sort, wishlist])
 
   const shownProducts = useMemo(() => {
     const filtered = products.filter((product) => {
@@ -76,10 +106,10 @@ function ShopPage() {
         search.collection === 'all' ||
         search.collection === 'wishlist' ||
         product.collections.includes(search.collection)
-      const byCategory = !search.category || product.category === search.category
+      const byCategory =
+        !search.category || product.category === search.category
       const byWishlist =
-        search.collection !== 'wishlist' ||
-        wishlist.includes(product.id)
+        search.collection !== 'wishlist' || wishlist.includes(product.id)
       const query = search.query.trim().toLowerCase()
       const bySearch =
         !query ||
@@ -95,6 +125,20 @@ function ShopPage() {
     return filtered
   }, [search.category, search.collection, search.query, sort, wishlist])
 
+  const pageCount = Math.ceil(shownProducts.length / productsPerPage)
+  const visiblePage = Math.min(currentPage, Math.max(pageCount, 1))
+  const visibleProducts = shownProducts.slice(
+    (visiblePage - 1) * productsPerPage,
+    visiblePage * productsPerPage,
+  )
+  const firstVisibleProduct = shownProducts.length
+    ? (visiblePage - 1) * productsPerPage + 1
+    : 0
+  const lastVisibleProduct = Math.min(
+    visiblePage * productsPerPage,
+    shownProducts.length,
+  )
+
   const setCategory = (category: string) => {
     void navigate({
       to: '/shop',
@@ -102,9 +146,18 @@ function ShopPage() {
     })
   }
 
-  const updateCart = (nextCart: CartLine[]) => {
-    window.localStorage.setItem('truevolt_mock_cart', JSON.stringify(nextCart))
-    window.dispatchEvent(new Event('truevolt:store-updated'))
+  const updateCart = async (nextCart: CartLine[]): Promise<boolean> => {
+    try {
+      setCart(await persistCart(nextCart))
+      return true
+    } catch (error) {
+      toastInfo(
+        'Cart could not be updated',
+        error instanceof Error ? error.message : 'Please try again.',
+      )
+      if (!hasStoredAccountUser()) void navigate({ to: '/login' })
+      return false
+    }
   }
 
   const changeQuantity = (productId: number, change: number) => {
@@ -116,23 +169,6 @@ function ShopPage() {
         return quantity > 0 ? [{ ...line, quantity }] : []
       }),
     )
-  }
-
-  const completeDemoOrder = () => {
-    if (!cart.length) return
-    const orderNumber = `TV-${Date.now().toString().slice(-6)}`
-    const orders = readMockOrders()
-    window.localStorage.setItem(
-      'truevolt_mock_orders',
-      JSON.stringify([...orders, orderNumber]),
-    )
-    updateCart([])
-    setActivePanel(null)
-    toastSuccess('Order placed', `${orderNumber} · Demo order confirmed`)
-    void navigate({
-      to: '/orders',
-      search: { order: orderNumber },
-    })
   }
 
   const closePanel = () => {
@@ -156,22 +192,35 @@ function ShopPage() {
       : collectionTitles[search.collection]
 
   return (
-    <StorePageLayout active="shop" title="Shop TrueVolt">
+    <StorePageLayout active="shop" title="Shop PrimeCart">
       <section className="catalogHero">
         <div className="catalogHeroCopy">
-          <span className="pageEyebrow">The TrueVolt edit</span>
-          <h1>Find your next<br />everyday favorite.</h1>
-          <p>Thoughtful essentials, useful tech, and little upgrades worth keeping.</p>
+          <span className="pageEyebrow">The PrimeCart edit</span>
+          <h1>
+            Find your next
+            <br />
+            everyday favorite.
+          </h1>
+          <p>
+            Thoughtful essentials, useful tech, and little upgrades worth
+            keeping.
+          </p>
           <div className="catalogHeroBadges">
             <span>Free shipping over $50</span>
-            <span>30-day easy returns</span>
+            <span>Products managed by PrimeCart</span>
           </div>
         </div>
         <div className="catalogHeroVisual">
-          <StoreImage
-            src="https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=1200&q=85"
-            alt="Curated everyday accessories and technology"
-          />
+          {(categories.find((category) => category.image)?.image ||
+            products.find((product) => product.image)?.image) && (
+            <StoreImage
+              src={
+                categories.find((category) => category.image)?.image ||
+                products.find((product) => product.image)?.image
+              }
+              alt="PrimeCart catalog"
+            />
+          )}
           <span>CURATED FOR YOUR EVERYDAY</span>
         </div>
       </section>
@@ -245,9 +294,40 @@ function ShopPage() {
         )}
 
         <StoreProductGrid
-          products={shownProducts}
+          products={visibleProducts}
           emptyTitle="Nothing in this collection yet"
         />
+        {pageCount > 1 && (
+          <nav className="catalogPagination" aria-label="Product pages">
+            <span>
+              Showing {firstVisibleProduct}–{lastVisibleProduct} of{' '}
+              {shownProducts.length} products
+            </span>
+            <div className="catalogPaginationControls">
+              <button
+                type="button"
+                aria-label="Previous page"
+                disabled={visiblePage === 1}
+                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+              >
+                <IoChevronBack />
+              </button>
+              <span aria-live="polite">
+                Page {visiblePage} of {pageCount}
+              </span>
+              <button
+                type="button"
+                aria-label="Next page"
+                disabled={visiblePage === pageCount}
+                onClick={() =>
+                  setCurrentPage((page) => Math.min(pageCount, page + 1))
+                }
+              >
+                <IoChevronForward />
+              </button>
+            </div>
+          </nav>
+        )}
       </section>
 
       {activePanel && (
@@ -255,30 +335,36 @@ function ShopPage() {
           cart={cart}
           onAddToCart={(product) => {
             const existing = cart.find((line) => line.productId === product.id)
-            updateCart(
-              existing
+            const nextCart = existing
                 ? cart.map((line) =>
                     line.productId === product.id
-                      ? { ...line, quantity: Math.min(line.quantity + 1, product.stock) }
+                      ? {
+                          ...line,
+                          quantity: Math.min(line.quantity + 1, product.stock),
+                        }
                       : line,
                   )
-                : [...cart, { productId: product.id, quantity: 1 }],
-            )
-            toastSuccess('Added to your bag', product.name)
+                : [...cart, { productId: product.id, quantity: 1 }]
+            void updateCart(nextCart).then((updated) => {
+              if (updated) toastSuccess('Added to your bag', product.name)
+            })
           }}
           onChangeQuantity={changeQuantity}
-          onCheckout={completeDemoOrder}
           onClose={closePanel}
           onRemoveFromCart={(productId) =>
             updateCart(cart.filter((line) => line.productId !== productId))
           }
           onRemoveFromWishlist={(productId) => {
-            const next = readWishlist().filter((id) => id !== productId)
-            window.localStorage.setItem(
-              'truevolt_mock_wishlist',
-              JSON.stringify(next),
+            void persistWishlist(
+              wishlist.filter((id) => id !== productId),
             )
-            window.dispatchEvent(new Event('truevolt:store-updated'))
+              .then(setWishlist)
+              .catch((error: unknown) =>
+              toastInfo(
+                'Wishlist could not be updated',
+                error instanceof Error ? error.message : 'Please try again.',
+              ),
+            )
           }}
           panel={activePanel}
           products={products}
@@ -287,7 +373,9 @@ function ShopPage() {
         />
       )}
       <div className="catalogCartStatus" aria-live="polite">
-        {cartCount ? `${cartCount} items in your bag` : ''}
+        {cart.reduce((count, line) => count + line.quantity, 0)
+          ? `${cart.reduce((count, line) => count + line.quantity, 0)} items in your bag`
+          : ''}
       </div>
     </StorePageLayout>
   )

@@ -9,7 +9,8 @@ import {
   IoShieldCheckmarkOutline
 } from 'react-icons/io5'
 
-import { startMockSession } from '../lib/mockAuth'
+import { apiRequest } from '../lib/api'
+import { startAuthSession } from '../lib/authSession'
 import { toastSuccess } from '../lib/toast'
 import '../App.css'
 
@@ -24,8 +25,9 @@ function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(false)
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
 
@@ -44,16 +46,26 @@ function LoginPage() {
       return
     }
 
-    startMockSession(email, undefined, rememberMe)
-    toastSuccess('Welcome back', 'Your demo session is ready.')
-    navigate({ to: '/' })
-  }
-
-  const handleDemoLogin = () => {
-    setError('')
-    startMockSession('demo@truevolt.com', 'Demo Shopper')
-    toastSuccess('Demo account ready', 'You are signed in as Demo Shopper.')
-    navigate({ to: '/' })
+    setIsSubmitting(true)
+    try {
+      const result = await apiRequest<{
+        user: { id: string; email: string; name: string }
+      }>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, remember: rememberMe }),
+      })
+      startAuthSession(result.user, rememberMe)
+      toastSuccess('Welcome back', 'You are signed in to your PrimeCart account.')
+      await navigate({ to: '/' })
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'We could not sign you in. Please try again.',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -61,11 +73,11 @@ function LoginPage() {
       <section className="authCard">
         <div className="authCardHeader">
           <Link to="/" className="authLogo">
-            True<span>Volt.</span>
+            Prime<span>Cart.</span>
           </Link>
 
           <h1>Welcome back</h1>
-          <p>Sign in to your TrueVolt demo account to continue shopping.</p>
+          <p>Sign in to your PrimeCart account to continue shopping.</p>
         </div>
 
         <form
@@ -145,7 +157,7 @@ function LoginPage() {
               <span>Remember me</span>
             </label>
 
-            <button type="button" className="authLink authTextButton" onClick={() => setError('Password recovery is not connected in this demo.')}>
+            <button type="button" className="authLink authTextButton" onClick={() => setError('Password recovery is not available yet. Contact the store administrator for account access help.')}>
               Forgot password?
             </button>
           </div>
@@ -153,26 +165,15 @@ function LoginPage() {
           <button
             className="authSubmitButton"
             type="submit"
+            disabled={isSubmitting}
           >
-            Sign in
+            {isSubmitting ? 'Signing in…' : 'Sign in'}
             <IoArrowForward />
           </button>
         </form>
 
-        <div className="authDivider">
-          <span>or</span>
-        </div>
-
-        <button
-          className="authGoogleButton"
-          type="button"
-          onClick={handleDemoLogin}
-        >
-          Continue with demo account
-        </button>
-
         <p className="authSwitch">
-          New to TrueVolt?{' '}
+          New to PrimeCart?{' '}
           <Link to="/signup" className="authLink">
             Create an account
           </Link>
@@ -181,7 +182,7 @@ function LoginPage() {
         <div className="authSecurity">
           <IoShieldCheckmarkOutline />
           <span>
-            Demo only. Passwords are never sent or saved.
+            Passwords are securely hashed on the PrimeCart server.
           </span>
         </div>
       </section>

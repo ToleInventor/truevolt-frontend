@@ -1,14 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   IoCheckmarkCircleOutline,
   IoCubeOutline,
   IoLocationOutline,
   IoSearchOutline,
-  IoTimeOutline,
 } from 'react-icons/io5'
 import { StorePageLayout } from '../features/storefront/StorePageLayout'
-import { readMockOrders } from '../lib/mockStore'
+import { apiRequest } from '../lib/api'
+import type { ApiOrder } from '../lib/api'
+import {
+  getStoredAccountUser,
+  hasStoredAccountUser,
+  subscribeToAuthSession,
+} from '../lib/authSession'
 import '../App.css'
 
 export const Route = createFileRoute('/orders')({
@@ -18,51 +23,81 @@ export const Route = createFileRoute('/orders')({
   component: OrdersPage,
 })
 
-const sampleOrders = [
-  { id: 'TV-284917', date: 'Nov 24, 2026', status: 'Out for delivery', progress: 82, items: 'Studio Bluetooth Speaker, Essential Casual T-Shirt', total: '$79.98', eta: 'Today, by 8 PM' },
-  { id: 'TV-193604', date: 'Nov 18, 2026', status: 'Delivered', progress: 100, items: 'Classic Everyday Watch', total: '$64.99', eta: 'Delivered Nov 21' },
-]
-
-const steps = [
-  { label: 'Order placed', icon: <IoCheckmarkCircleOutline /> },
-  { label: 'Packed with care', icon: <IoCubeOutline /> },
-  { label: 'On its way', icon: <IoLocationOutline /> },
-  { label: 'Delivered', icon: <IoCheckmarkCircleOutline /> },
-]
-
 function OrdersPage() {
   const { order: confirmationOrder } = Route.useSearch()
   const [lookup, setLookup] = useState(confirmationOrder)
-  const localOrders = useMemo(() => readMockOrders(), [])
-  const localRecords = localOrders.map((id) => ({
-    id,
-    date: 'Just now',
-    status: 'Order confirmed',
-    progress: 8,
-    items: 'Your TrueVolt demo order',
-    total: 'See demo checkout',
-    eta: 'Preparing your order',
-  }))
-  const allOrders = [...localRecords, ...sampleOrders]
-  const selectedOrder = allOrders.find(
-    (order) => order.id.toLowerCase() === lookup.trim().toLowerCase(),
+  const [orders, setOrders] = useState<ApiOrder[]>([])
+  const [isLoading, setIsLoading] = useState(hasStoredAccountUser())
+  const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    const loadOrders = () => {
+      if (!hasStoredAccountUser()) {
+        setIsLoading(false)
+        setOrders([])
+        return
+      }
+
+      setIsLoading(true)
+      setLoadError('')
+      apiRequest<{ orders: ApiOrder[] }>('/orders')
+        .then(({ orders: savedOrders }) => {
+          if (active) setOrders(savedOrders)
+        })
+        .catch((error: unknown) => {
+          if (active) {
+            setLoadError(
+              error instanceof Error
+                ? error.message
+                : 'Orders could not be loaded.',
+            )
+          }
+        })
+        .finally(() => {
+          if (active) setIsLoading(false)
+        })
+    }
+
+    const unsubscribe = subscribeToAuthSession(loadOrders)
+    if (getStoredAccountUser()) loadOrders()
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [])
+
+  const selectedOrder = useMemo(
+    () =>
+      orders.find(
+        (order) => order.id.toLowerCase() === lookup.trim().toLowerCase(),
+      ),
+    [lookup, orders],
   )
 
   return (
     <StorePageLayout active="orders" title="Order tracking">
       <section className="ordersHero">
         <div>
-          <span className="pageEyebrow">The good stuff is on its way</span>
-          <h1>Order tracking,<br />without the guesswork.</h1>
-          <p>Enter your order number to see the latest update, delivery estimate, and what happens next.</p>
+          <span className="pageEyebrow">Your PrimeCart account</span>
+          <h1>
+            Your orders,
+            <br />
+            all in one place.
+          </h1>
+          <p>
+            Review orders placed with your account and their latest status.
+          </p>
         </div>
-        <div className="ordersHeroIcon"><IoLocationOutline /></div>
+        <div className="ordersHeroIcon">
+          <IoLocationOutline />
+        </div>
       </section>
 
       <section className="orderLookupCard">
         <div>
           <h2>Track an order</h2>
-          <p>Try <strong>TV-284917</strong> to preview a live-style delivery.</p>
+          <p>Enter an order number associated with your account.</p>
         </div>
         <form
           className="orderLookupForm"
@@ -84,33 +119,95 @@ function OrdersPage() {
       {selectedOrder ? (
         <article className="trackedOrderCard">
           <header className="trackedOrderHeader">
-            <div><span className="pageEyebrow">ORDER {selectedOrder.id}</span><h2>{selectedOrder.status}</h2><p>Placed {selectedOrder.date} · {selectedOrder.items}</p></div>
-            <div className="deliveryEstimate"><IoTimeOutline /><span>Estimated delivery<strong>{selectedOrder.eta}</strong></span></div>
+            <div>
+              <span className="pageEyebrow">ORDER {selectedOrder.id}</span>
+              <h2>{selectedOrder.status}</h2>
+              <p>
+                Placed {new Date(selectedOrder.date).toLocaleDateString()} ·{' '}
+                {selectedOrder.items.map((item) => item.name).join(', ')}
+              </p>
+            </div>
           </header>
-          <div className="deliveryProgress" aria-label={`${selectedOrder.progress}% complete`}><span style={{ width: `${selectedOrder.progress}%` }} /></div>
-          <div className="deliverySteps">
-            {steps.map((step, index) => {
-              const isComplete = index < Math.ceil(selectedOrder.progress / 25)
-              return <div className={isComplete ? 'complete' : ''} key={step.label}>{step.icon}<span>{step.label}</span></div>
-            })}
+          <div className="trackingNote">
+            <IoCheckmarkCircleOutline />
+            <span>This is the latest order status recorded by PrimeCart.</span>
           </div>
-          <div className="trackingNote"><IoLocationOutline /><span>Tracking updates are simulated for this frontend demo.</span></div>
         </article>
-      ) : lookup.trim() ? (
-        <div className="trackingEmpty"><IoSearchOutline /><h2>We couldn’t find that order</h2><p>Double-check the number, or try our sample order TV-284917.</p></div>
+      ) : loadError ? (
+        <div className="trackingEmpty">
+          <IoSearchOutline />
+          <h2>Orders could not be loaded</h2>
+          <p>{loadError}</p>
+        </div>
+      ) : lookup.trim() && !isLoading ? (
+        <div className="trackingEmpty">
+          <IoSearchOutline />
+          <h2>We couldn’t find that order</h2>
+          <p>Double-check the order number and try again.</p>
+        </div>
       ) : null}
 
       <section className="recentOrders">
-        <div className="catalogTitleRow"><div><span className="pageEyebrow">A little shopping history</span><h2>Recent orders</h2><p>Demo orders and sample tracking to explore.</p></div><Link className="textArrowLink" to="/shop">Keep shopping →</Link></div>
+        <div className="catalogTitleRow">
+          <div>
+            <span className="pageEyebrow">Your shopping history</span>
+            <h2>Recent orders</h2>
+            <p>Orders placed with your PrimeCart account.</p>
+          </div>
+          <Link
+            className="textArrowLink"
+            to="/shop"
+            search={{ collection: 'all', category: '', query: '', panel: '' }}
+          >
+            Keep shopping →
+          </Link>
+        </div>
         <div className="recentOrderList">
-          {allOrders.map((order) => (
-            <button type="button" className="recentOrderRow" key={order.id} onClick={() => setLookup(order.id)}>
-              <span className="orderThumbnail"><IoCubeOutline /></span>
-              <span className="recentOrderMain"><strong>{order.id}</strong><small>{order.date} · {order.items}</small></span>
-              <span className={`orderStatus ${order.progress === 100 ? 'delivered' : ''}`}>{order.status}</span>
-              <strong className="recentOrderTotal">{order.total}</strong>
+          {orders.map((order) => (
+            <button
+              type="button"
+              className="recentOrderRow"
+              key={order.id}
+              onClick={() => setLookup(order.id)}
+            >
+              <span className="orderThumbnail">
+                <IoCubeOutline />
+              </span>
+              <span className="recentOrderMain">
+                <strong>{order.id}</strong>
+                <small>
+                  {new Date(order.date).toLocaleDateString()} ·{' '}
+                  {order.items.map((item) => item.name).join(', ')}
+                </small>
+              </span>
+              <span className="orderStatus">
+                {order.status}
+              </span>
+              <strong className="recentOrderTotal">
+                ${order.total.toFixed(2)}
+              </strong>
             </button>
           ))}
+          {!isLoading && !orders.length && !loadError && (
+            <div className="trackingEmpty">
+              <IoCubeOutline />
+              <h2>
+                {hasStoredAccountUser()
+                  ? 'No orders yet'
+                  : 'Sign in to see your orders'}
+              </h2>
+              <p>
+                {hasStoredAccountUser()
+                  ? 'Your confirmed orders will appear here.'
+                  : 'Your order history is saved to your PrimeCart account.'}
+              </p>
+              {!hasStoredAccountUser() && (
+                <Link to="/login" className="textArrowLink">
+                  Sign in
+                </Link>
+              )}
+            </div>
+          )}
         </div>
       </section>
     </StorePageLayout>

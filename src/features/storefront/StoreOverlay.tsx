@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   IoAddOutline,
   IoArrowForward,
@@ -9,10 +9,15 @@ import {
   IoRemoveOutline,
   IoTrashOutline,
 } from 'react-icons/io5'
-import type { Product } from './mockData'
+import type { Product } from './catalogTypes'
 import type { StorePanel } from './StorefrontHeader'
 import { StoreImage } from './StoreImage'
-import type { MockUser } from '../../lib/mockAuth'
+import type { AccountUser } from '../../lib/authSession'
+import { apiRequest } from '../../lib/api'
+import type { ApiOrder } from '../../lib/api'
+import { PayoutCardForm } from './PayoutCardForm'
+import type { PayoutCardPayload } from './PayoutCardForm'
+import { CheckoutForm } from './CheckoutForm'
 
 export type CartLine = {
   productId: number
@@ -23,13 +28,12 @@ type StoreOverlayProps = {
   cart: CartLine[]
   onAddToCart: (product: Product) => void
   onChangeQuantity: (productId: number, change: number) => void
-  onCheckout: () => void
   onClose: () => void
   onRemoveFromCart: (productId: number) => void
   onRemoveFromWishlist: (productId: number) => void
   panel: StorePanel
   products: Product[]
-  user: MockUser | null
+  user: AccountUser | null
   wishlist: number[]
 }
 
@@ -37,7 +41,6 @@ export function StoreOverlay({
   cart,
   onAddToCart,
   onChangeQuantity,
-  onCheckout,
   onClose,
   onRemoveFromCart,
   onRemoveFromWishlist,
@@ -73,6 +76,7 @@ export function StoreOverlay({
     (total, line) => total + line.product.price * line.quantity,
     0,
   )
+  const shipping = subtotal === 0 || subtotal >= 50 ? 0 : 5.99
   const title =
     panel === 'cart'
       ? 'Your shopping cart'
@@ -93,7 +97,7 @@ export function StoreOverlay({
       >
         <header className="storeDrawerHeader">
           <div>
-            <span className="sectionEyebrow">TrueVolt</span>
+            <span className="sectionEyebrow">PrimeCart</span>
             <h2>{title}</h2>
           </div>
           <button
@@ -110,8 +114,8 @@ export function StoreOverlay({
           <CartContents
             items={cartItems}
             onChangeQuantity={onChangeQuantity}
-            onCheckout={onCheckout}
             onRemove={onRemoveFromCart}
+            shipping={shipping}
             subtotal={subtotal}
           />
         )}
@@ -135,18 +139,31 @@ export function StoreOverlay({
 type CartContentsProps = {
   items: { product: Product; quantity: number }[]
   onChangeQuantity: (productId: number, change: number) => void
-  onCheckout: () => void
   onRemove: (productId: number) => void
+  shipping: number
   subtotal: number
 }
 
 function CartContents({
   items,
   onChangeQuantity,
-  onCheckout,
   onRemove,
+  shipping,
   subtotal,
 }: CartContentsProps) {
+  const [showCheckout, setShowCheckout] = useState(false)
+
+  if (showCheckout) {
+    return (
+      <div className="storeDrawerBody checkoutDrawerBody">
+        <CheckoutForm
+          total={subtotal + shipping}
+          onBack={() => setShowCheckout(false)}
+        />
+      </div>
+    )
+  }
+
   return (
     <>
       <div className="storeDrawerBody">
@@ -202,6 +219,14 @@ function CartContents({
           <span>Subtotal</span>
           <strong>${subtotal.toFixed(2)}</strong>
         </div>
+        <div className="subtotalLine">
+          <span>Shipping</span>
+          <strong>{shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}</strong>
+        </div>
+        <div className="subtotalLine">
+          <span>Total</span>
+          <strong>${(subtotal + shipping).toFixed(2)}</strong>
+        </div>
         <p>
           {subtotal >= 50
             ? 'You qualify for free shipping.'
@@ -211,11 +236,10 @@ function CartContents({
           type="button"
           className="checkoutButton"
           disabled={!items.length}
-          onClick={onCheckout}
+          onClick={() => setShowCheckout(true)}
         >
-          Place demo order <IoArrowForward />
+          Continue to checkout <IoArrowForward />
         </button>
-        <small>Demo checkout only. No payment details are collected.</small>
       </div>
     </>
   )
@@ -272,29 +296,39 @@ function WishlistContents({
 function NotificationsContents() {
   return (
     <div className="storeDrawerBody">
-      <article className="notificationItem">
+      <div className="drawerEmpty">
         <IoNotificationsOutline />
-        <div>
-          <strong>Welcome to TrueVolt</strong>
-          <span>Explore our latest arrivals and customer favorites.</span>
-        </div>
-      </article>
-      <article className="notificationItem">
-        <IoHeart />
-        <div>
-          <strong>Member offer</strong>
-          <span>Save your favorites and keep an eye on special offers.</span>
-        </div>
-      </article>
-      <div className="mockNotice">
-        These notifications are sample content for the demo storefront.
+        <strong>No updates yet</strong>
+        <span>PrimeCart account updates will appear here when available.</span>
       </div>
     </div>
   )
 }
 
-function AccountContents({ user }: { user: MockUser | null }) {
-  const orders = readDemoOrders()
+function AccountContents({ user }: { user: AccountUser | null }) {
+  const [orders, setOrders] = useState<ApiOrder[]>([])
+  const [error, setError] = useState('')
+  const [showPayoutForm, setShowPayoutForm] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    apiRequest<{ orders: ApiOrder[] }>('/orders')
+      .then(({ orders: savedOrders }) => {
+        if (active) setOrders(savedOrders)
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Order history could not be loaded.',
+          )
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   return (
     <div className="storeDrawerBody">
@@ -308,41 +342,52 @@ function AccountContents({ user }: { user: MockUser | null }) {
         </div>
       </div>
       <div className="accountDemoNote">
-        You are signed in to a local demo session. Your details stay in this
-        browser.
+        Your account, saved items, and order history are stored by PrimeCart.
       </div>
+      <section className="accountPayout">
+        <div>
+          <h3>Payout destination</h3>
+          <p>Only US-issued debit cards are supported.</p>
+        </div>
+        <button
+          type="button"
+          className="payoutSubmitButton"
+          onClick={() => setShowPayoutForm((visible) => !visible)}
+        >
+          {showPayoutForm ? 'Close card form' : 'Add a debit card'}
+        </button>
+        {showPayoutForm && (
+          <PayoutCardForm
+            tokenizePayoutCard={async (_payload: PayoutCardPayload) => {
+              window.alert('PayOut not yet implemented!')
+            }}
+          />
+        )}
+        <button
+          type="button"
+          className="payoutUnavailableButton"
+          onClick={() => window.alert('PayOut not yet implemented!')}
+        >
+          Request payout
+        </button>
+      </section>
       <section className="orderHistory">
-        <h3>Recent demo orders</h3>
+        <h3>Recent orders</h3>
         {orders.length ? (
-          orders
-            .slice()
-            .reverse()
-            .map((order) => (
-              <div className="orderHistoryRow" key={order}>
-                <span>{order}</span>
-                <strong>Confirmed</strong>
-              </div>
-            ))
+          orders.map((order) => (
+            <div className="orderHistoryRow" key={order.id}>
+              <span>{order.id}</span>
+              <strong>{order.status}</strong>
+            </div>
+          ))
         ) : (
-          <p>No orders yet. Your demo orders will appear here.</p>
+          <p>
+            {error || 'No orders yet. Your confirmed orders will appear here.'}
+          </p>
         )}
       </section>
     </div>
   )
-}
-
-function readDemoOrders(): string[] {
-  const savedOrders = window.localStorage.getItem('truevolt_mock_orders')
-  if (!savedOrders) return []
-
-  try {
-    const orders: unknown = JSON.parse(savedOrders)
-    return Array.isArray(orders)
-      ? orders.filter((order): order is string => typeof order === 'string')
-      : []
-  } catch {
-    return []
-  }
 }
 
 function EmptyState({

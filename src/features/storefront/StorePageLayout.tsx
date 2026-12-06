@@ -13,8 +13,17 @@ import {
   IoSearchOutline,
   IoTicketOutline,
 } from 'react-icons/io5'
-import { getMockUser } from '../../lib/mockAuth'
-import { readCartCount } from '../../lib/mockStore'
+import {
+  endAuthSession,
+  getStoredAccountUser,
+  subscribeToAuthSession,
+} from '../../lib/authSession'
+import {
+  announceStoreUpdate,
+  loadCart,
+  subscribeToStore,
+} from '../../lib/storeApi'
+import { toastInfo } from '../../lib/toast'
 
 const navigation: {
   label: string
@@ -44,17 +53,34 @@ export function StorePageLayout({
   onSignOut?: () => void
 }) {
   const navigate = useNavigate()
-  const [cartCount, setCartCount] = useState(() => readCartCount())
+  const [cartCount, setCartCount] = useState(0)
   const [search, setSearch] = useState('')
-  const [user, setUser] = useState(() => getMockUser())
+  const [user, setUser] = useState(() => getStoredAccountUser())
+
+  useEffect(() =>
+    subscribeToAuthSession(() => setUser(getStoredAccountUser())),
+  [])
 
   useEffect(() => {
-    const updateCart = () => setCartCount(readCartCount())
-    window.addEventListener('truevolt:store-updated', updateCart)
-    window.addEventListener('storage', updateCart)
+    let isMounted = true
+    const updateCart = () =>
+      loadCart()
+        .then((cart) => {
+          if (isMounted) {
+            setCartCount(cart.reduce((count, line) => count + line.quantity, 0))
+          }
+        })
+        .catch((error: unknown) =>
+          toastInfo(
+            'Cart count could not be loaded',
+            error instanceof Error ? error.message : 'Please refresh and try again.',
+          ),
+        )
+    void updateCart()
+    const unsubscribe = subscribeToStore(() => void updateCart())
     return () => {
-      window.removeEventListener('truevolt:store-updated', updateCart)
-      window.removeEventListener('storage', updateCart)
+      isMounted = false
+      unsubscribe()
     }
   }, [])
 
@@ -71,10 +97,10 @@ export function StorePageLayout({
     if (onSignOut) {
       onSignOut()
     } else {
-      window.localStorage.removeItem('truevolt_mock_user')
-      window.sessionStorage.removeItem('truevolt_mock_user')
+      endAuthSession()
     }
     setUser(null)
+    announceStoreUpdate()
   }
 
   return (
@@ -82,8 +108,8 @@ export function StorePageLayout({
       <header className="siteHeader">
         <div className="siteHeaderTop">
           <div className="siteHeaderInner">
-            <Link to="/" className="siteBrand" aria-label="TrueVolt home">
-              True<span>Volt.</span>
+            <Link to="/" className="siteBrand" aria-label="PrimeCart home">
+              Prime<span>Cart.</span>
             </Link>
 
             <form className="siteSearch" role="search" onSubmit={submitSearch}>
@@ -107,7 +133,7 @@ export function StorePageLayout({
                   onClick={onAccount}
                 >
                   <IoPersonCircleOutline />
-                  <span>{user?.name?.split(' ')[0] ?? 'Sign in'}</span>
+                  <span>{user ? user.name.split(' ')[0] : 'Sign in'}</span>
                 </button>
               ) : (
                 <Link
@@ -116,7 +142,7 @@ export function StorePageLayout({
                   aria-label={user ? 'My account' : 'Sign in'}
                 >
                   <IoPersonCircleOutline />
-                  <span>{user?.name?.split(' ')[0] ?? 'Sign in'}</span>
+                  <span>{user ? user.name.split(' ')[0] : 'Sign in'}</span>
                 </Link>
               )}
               {user && (
@@ -147,7 +173,6 @@ export function StorePageLayout({
                 >
                   <IoNotificationsOutline />
                   <span>Updates</span>
-                  <b>2</b>
                 </button>
               )}
               <Link
@@ -211,10 +236,10 @@ export function StorePageLayout({
         <div className="siteFooterMain">
           <div className="siteFooterBrand">
             <Link to="/" className="siteBrand">
-              True<span>Volt.</span>
+              Prime<span>Cart.</span>
             </Link>
             <p>Everyday upgrades, thoughtfully chosen.</p>
-            <span className="demoLabel">FRONTEND DEMO · NO REAL PAYMENTS</span>
+            <span className="demoLabel">Secure Payment processing.</span>
           </div>
           <div className="siteFooterLinks">
             <strong>Discover</strong>
@@ -225,7 +250,9 @@ export function StorePageLayout({
               All products
             </Link>
             <Link to="/deals">Current offers</Link>
-            <Link to="/orders" search={{ order: '' }}>Track an order</Link>
+            <Link to="/orders" search={{ order: '' }}>
+              Track an order
+            </Link>
           </div>
           <div className="siteFooterLinks">
             <strong>Here to help</strong>
@@ -233,23 +260,10 @@ export function StorePageLayout({
             <Link to="/help">Shipping &amp; returns</Link>
             <Link to="/help">Contact support</Link>
           </div>
-          <div className="siteFooterNewsletter">
-            <strong>Good things, occasionally.</strong>
-            <p>Get product edits and offers in your inbox.</p>
-            <button
-              type="button"
-              onClick={() =>
-                window.dispatchEvent(
-                  new CustomEvent('truevolt:newsletter'),
-                )
-              }
-            >
-              Join the list <IoChevronDown />
-            </button>
-          </div>
+
         </div>
         <div className="siteFooterBottom">
-          <span>© {new Date().getFullYear()} TrueVolt. Built for the demo.</span>
+          <span>© {new Date().getFullYear()} PrimeCart.</span>
           <span>Secure checkout · Easy returns · Friendly support</span>
         </div>
       </footer>

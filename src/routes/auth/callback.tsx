@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { supabase } from '../../lib/supabase'
 
 export const Route = createFileRoute('/auth/callback')({
-  component: AuthCallback
+  component: AuthCallback,
 })
 
 function AuthCallback() {
@@ -11,9 +11,9 @@ function AuthCallback() {
 
   useEffect(() => {
     const finishSignIn = async () => {
-      const { data, error } = await supabase.auth.getUser()
+      const { error } = await supabase.auth.getUser()
 
-      if (error || !data.user) {
+      if (error) {
         navigate({ to: '/login' })
         return
       }
