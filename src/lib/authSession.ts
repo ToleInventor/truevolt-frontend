@@ -1,3 +1,5 @@
+import { backendUrl } from './backendUrl'
+
 export type AccountUser = {
   id?: string
   email: string
@@ -55,9 +57,9 @@ export function clearStoredAccountUser() {
 
 export function endAuthSession() {
   clearStoredAccountUser()
-  void fetch('/api/auth/logout', {
+  void fetch(backendUrl('/api/auth/logout'), {
     method: 'POST',
-    credentials: 'same-origin',
+    credentials: 'include',
     keepalive: true,
   })
 }

@@ -1,4 +1,5 @@
 import { clearStoredAccountUser } from './authSession'
+import { backendUrl } from './backendUrl'
 
 export type ApiUser = {
   id: string
@@ -55,10 +56,10 @@ export async function apiRequest<T>(
 
   let response: Response
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(backendUrl(`/api${path}`), {
       ...init,
       headers,
-      credentials: 'same-origin',
+      credentials: 'include',
     })
   } catch {
     throw new ApiError(

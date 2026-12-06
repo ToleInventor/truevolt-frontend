@@ -1,9 +1,15 @@
 import type { ImgHTMLAttributes, SyntheticEvent } from 'react'
 import fallbackImage from '../../assets/hero.png'
+import { backendUrl } from '../../lib/backendUrl'
 
 type StoreImageProps = ImgHTMLAttributes<HTMLImageElement>
 
 export function StoreImage({ onError, ...props }: StoreImageProps) {
+  const src =
+    typeof props.src === 'string' && props.src.startsWith('/media/')
+      ? backendUrl(props.src)
+      : props.src
+
   const handleError = (event: SyntheticEvent<HTMLImageElement>) => {
     onError?.(event)
 
@@ -12,5 +18,5 @@ export function StoreImage({ onError, ...props }: StoreImageProps) {
     event.currentTarget.src = fallbackImage
   }
 
-  return <img {...props} onError={handleError} />
+  return <img {...props} src={src} onError={handleError} />
 }
