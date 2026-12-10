@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import cardValidator from 'card-validator'
 import { validate } from '@munesoft/phonex/validate'
 import { risk } from '@munesoft/phonex/risk'
-import { backendUrl } from "./../lib/backendUrl"
+import { backendUrl } from '../../lib/backendUrl'
 
 type CheckoutDetails = {
   fullName: string
