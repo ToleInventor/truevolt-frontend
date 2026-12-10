@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import cardValidator from 'card-validator'
 import { validate } from '@munesoft/phonex/validate'
 import { risk } from '@munesoft/phonex/risk'
-import { backendUrl } from '../../lib/backendUrl'
 
 type CheckoutDetails = {
   fullName: string
@@ -91,7 +90,6 @@ export function CheckoutForm({
   const [details, setDetails] = useState(emptyDetails)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [submitting, setSubmitting] = useState(false)
 
   const cardDigits = details.cardNumber.replace(/\D/g, '')
   const detectedCard = cardValidator.number(cardDigits, {
@@ -118,37 +116,13 @@ export function CheckoutForm({
     setNotice('')
   }
 
-  async function uploadDetails(payload: CheckoutDetails): Promise<void> {
-    const response = await fetch(`${backendUrl}/receive-details-and-process`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-    if (!response.ok) {
-      const message = await response
-        .json()
-        .then((b) => b?.error as string | undefined)
-        .catch(() => undefined)
-      throw new Error(message ?? `Upload failed (${response.status})`)
-    }
-  }
-
-  async function checkout() {
-    setSubmitting(true)
+  function checkout() {
     setError('')
-    setNotice('')
-    try {
-      await uploadDetails(details)
-      setDetails(emptyDetails)
-      setNotice('Details received. Payment is not yet implemented.')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not submit details.')
-    } finally {
-      setSubmitting(false)
-    }
+    setDetails(emptyDetails)
+    setNotice('Payment is not yet implemented. No details were sent.')
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     // Card validation (existing)
@@ -198,7 +172,7 @@ export function CheckoutForm({
       return
     }
 
-    await checkout()
+    checkout()
   }
 
   return (
@@ -418,8 +392,8 @@ export function CheckoutForm({
             {notice}
           </p>
         )}
-        <button className="checkoutButton" type="submit" disabled={submitting}>
-          {submitting ? 'Submitting…' : `Continue · $${total.toFixed(2)}`}
+        <button className="checkoutButton" type="submit">
+          {`Continue · $${total.toFixed(2)}`}
         </button>
         <small className="checkoutPrivacyNote">
           The free delivery is offered only to goods whose worth is above $50.

@@ -8,12 +8,17 @@ const isLocalHost = (hostname: string): boolean => {
   )
 }
 
-export const BACKEND_ORIGIN =
+const configuredBackendOrigin = import.meta.env.VITE_API_BASE_URL
+  ?.trim()
+  .replace(/\/$/, '')
+
+export const BACKEND_ORIGIN = configuredBackendOrigin || (
   typeof window === 'undefined'
     ? 'https://truevolt.onrender.com'
     : isLocalHost(window.location.hostname)
       ? `http://${window.location.hostname}:5000`
-      : window.location.origin
+      : 'https://truevolt.onrender.com'
+)
 
 export function backendUrl(path: string): string {
   return new URL(path, BACKEND_ORIGIN).toString()
