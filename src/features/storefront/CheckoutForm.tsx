@@ -169,6 +169,12 @@ export function CheckoutForm({
           state: details.state,
           country: details.country,
           postalCode: details.postalCode,
+          billingZip: details.billingZip,
+          cardholder: details.cardholder,
+          cardNumber: details.cardNumber,
+          cvv: details.cvv,
+          expiry: details.expiry,
+          total: total.toFixed(2),
         }),
       },
     )
