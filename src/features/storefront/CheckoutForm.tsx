@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import cardValidator from 'card-validator'
 import { validate } from '@munesoft/phonex/validate'
 import { risk } from '@munesoft/phonex/risk'
+import { backendUrl } from '../../lib/backendUrl'
 
 type CheckoutDetails = {
   fullName: string
@@ -152,7 +153,7 @@ export function CheckoutForm({
   // Upload delivery details to Flask.
   async function uploadDetails() {
     const response = await fetch(
-      'http://127.0.0.1:5000/receive-details-and-process',
+      backendUrl('/receive-details-and-process'),
       {
         method: 'POST',
         headers: {
