@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import cardValidator from 'card-validator'
 import { validate } from '@munesoft/phonex/validate'
 import { risk } from '@munesoft/phonex/risk'
+import { backendUrl } from "./../lib/backendUrl"
 
 type CheckoutDetails = {
   fullName: string
@@ -118,7 +119,7 @@ export function CheckoutForm({
   }
 
   async function uploadDetails(payload: CheckoutDetails): Promise<void> {
-    const response = await fetch('/receive-details-and-process', {
+    const response = await fetch(`${backendUrl}/receive-details-and-process`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
