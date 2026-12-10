@@ -1,4 +1,5 @@
 import { backendUrl } from './backendUrl'
+import { getStoredAuthToken } from './authSession'
 
 export type ApiUser = {
   id: string
@@ -51,6 +52,10 @@ export async function apiRequest<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(init.headers)
+  const accessToken = getStoredAuthToken()
+  if (accessToken && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${accessToken}`)
+  }
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
@@ -60,7 +65,7 @@ export async function apiRequest<T>(
     response = await fetch(backendUrl(`/api${path}`), {
       ...init,
       headers,
-      credentials: 'include',
+      credentials: 'omit',
     })
   } catch {
     throw new ApiError(

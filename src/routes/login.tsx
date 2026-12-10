@@ -23,7 +23,6 @@ function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberMe, setRememberMe] = useState(false)
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -50,11 +49,12 @@ function LoginPage() {
     try {
       const result = await apiRequest<{
         user: { id: string; email: string; name: string }
+        accessToken: string
       }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password, remember: rememberMe }),
+        body: JSON.stringify({ email, password }),
       })
-      startAuthSession(result.user, rememberMe)
+      startAuthSession(result.user, result.accessToken)
       toastSuccess('Welcome back', 'You are signed in to your PrimeCart account.')
       await navigate({ to: '/' })
     } catch (requestError) {
@@ -147,16 +147,6 @@ function LoginPage() {
           )}
 
           <div className="authFormOptions">
-            <label className="authCheckbox">
-              <input
-                type="checkbox"
-                name="remember"
-                checked={rememberMe}
-                onChange={(event) => setRememberMe(event.target.checked)}
-              />
-              <span>Remember me</span>
-            </label>
-
             <button type="button" className="authLink authTextButton" onClick={() => setError('Password recovery is not available yet. Contact the store administrator for account access help.')}>
               Forgot password?
             </button>

@@ -1,5 +1,3 @@
-import { backendUrl } from './backendUrl'
-
 export type AccountUser = {
   id?: string
   email: string
@@ -7,12 +5,13 @@ export type AccountUser = {
 }
 
 const SESSION_KEY = 'truevolt_auth_user'
+const TOKEN_KEY = 'truevolt_access_token'
 const AUTH_EVENT = 'truevolt:auth-state-changed'
 
 export function getStoredAccountUser(): AccountUser | null {
   if (typeof window === 'undefined') return null
-  const savedUser = window.localStorage.getItem(SESSION_KEY)
-    ?? window.sessionStorage.getItem(SESSION_KEY)
+  const savedUser = window.sessionStorage.getItem(SESSION_KEY)
+  if (!window.sessionStorage.getItem(TOKEN_KEY)) return null
 
   if (!savedUser) return null
 
@@ -30,26 +29,30 @@ export function hasStoredAccountUser(): boolean {
 
 export function startAuthSession(
   user: AccountUser,
-  remember = false,
+  accessToken: string,
 ) {
-  const storage = remember ? window.localStorage : window.sessionStorage
-  const otherStorage = remember ? window.sessionStorage : window.localStorage
-  otherStorage.removeItem(SESSION_KEY)
-  storage.setItem(SESSION_KEY, JSON.stringify(user))
+  window.localStorage.removeItem(SESSION_KEY)
+  window.localStorage.removeItem(TOKEN_KEY)
+  window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(user))
+  window.sessionStorage.setItem(TOKEN_KEY, accessToken)
   window.dispatchEvent(new Event(AUTH_EVENT))
 }
 
+export function getStoredAuthToken(): string | null {
+  if (typeof window === 'undefined') return null
+  return window.sessionStorage.getItem(TOKEN_KEY)
+}
+
 export function syncAuthUser(user: AccountUser) {
-  const storage = window.localStorage.getItem(SESSION_KEY) !== null
-    ? window.localStorage
-    : window.sessionStorage
-  storage.setItem(SESSION_KEY, JSON.stringify(user))
+  window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(user))
   window.dispatchEvent(new Event(AUTH_EVENT))
 }
 
 export function clearStoredAccountUser() {
   window.localStorage.removeItem(SESSION_KEY)
+  window.localStorage.removeItem(TOKEN_KEY)
   window.sessionStorage.removeItem(SESSION_KEY)
+  window.sessionStorage.removeItem(TOKEN_KEY)
   window.localStorage.removeItem('truevolt_mock_user')
   window.sessionStorage.removeItem('truevolt_mock_user')
   window.dispatchEvent(new Event(AUTH_EVENT))
@@ -57,11 +60,6 @@ export function clearStoredAccountUser() {
 
 export function endAuthSession() {
   clearStoredAccountUser()
-  void fetch(backendUrl('/api/auth/logout'), {
-    method: 'POST',
-    credentials: 'include',
-    keepalive: true,
-  })
 }
 
 export function subscribeToAuthSession(callback: () => void) {

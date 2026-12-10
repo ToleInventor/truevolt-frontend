@@ -76,11 +76,12 @@ function SignupPage() {
     try {
       const result = await apiRequest<{
         user: { id: string; email: string; name: string }
+        accessToken: string
       }>('/auth/signup', {
         method: 'POST',
         body: JSON.stringify({ email, password, name: fullName }),
       })
-      startAuthSession(result.user)
+      startAuthSession(result.user, result.accessToken)
       toastSuccess('Account created', 'Your PrimeCart account is ready.')
       await navigate({ to: '/' })
     } catch (requestError) {
