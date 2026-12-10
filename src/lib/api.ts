@@ -1,4 +1,3 @@
-import { clearStoredAccountUser } from './authSession'
 import { backendUrl } from './backendUrl'
 
 export type ApiUser = {
@@ -37,11 +36,13 @@ type ApiErrorPayload = {
 
 export class ApiError extends Error {
   fields?: Record<string, string>
+  status?: number
 
-  constructor(message: string, fields?: Record<string, string>) {
+  constructor(message: string, fields?: Record<string, string>, status?: number) {
     super(message)
     this.name = 'ApiError'
     this.fields = fields
+    this.status = status
   }
 }
 
@@ -79,9 +80,6 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
-    if (response.status === 401 && !path.startsWith('/auth/login')) {
-      clearStoredAccountUser()
-    }
     const errorPayload =
       typeof payload === 'object' && payload !== null
         ? (payload as ApiErrorPayload)
@@ -89,6 +87,7 @@ export async function apiRequest<T>(
     throw new ApiError(
       errorPayload.error ?? `Request failed (${response.status}).`,
       errorPayload.fields,
+      response.status,
     )
   }
 

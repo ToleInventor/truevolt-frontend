@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, Outlet, createRootRoute, useRouterState } from '@tanstack/react-router'
 import { IoChatbubbleEllipsesOutline, IoClose } from 'react-icons/io5'
 import { Toaster } from 'sileo'
-import { apiRequest } from '../lib/api'
-import { syncAuthUser } from '../lib/authSession'
+import { ApiError, apiRequest } from '../lib/api'
+import {
+  clearStoredAccountUser,
+  getStoredAccountUser,
+  syncAuthUser,
+} from '../lib/authSession'
 
 import '../styles.css'
 import 'sileo/styles.css'
@@ -70,13 +74,32 @@ function RootComponent() {
 
   useEffect(() => {
     let active = true
+    const userAtCheckStart = getStoredAccountUser()
+    if (!userAtCheckStart) return
+
     void apiRequest<{ user: { id: string; email: string; name: string } }>(
       '/auth/me',
     )
       .then(({ user }) => {
-        if (active) syncAuthUser(user)
+        const currentUser = getStoredAccountUser()
+        if (
+          active &&
+          currentUser?.id === userAtCheckStart.id &&
+          currentUser.email === userAtCheckStart.email
+        ) {
+          syncAuthUser(user)
+        }
       })
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        if (!active || !(error instanceof ApiError) || error.status !== 401) return
+        const currentUser = getStoredAccountUser()
+        if (
+          currentUser?.id === userAtCheckStart.id &&
+          currentUser.email === userAtCheckStart.email
+        ) {
+          clearStoredAccountUser()
+        }
+      })
     return () => {
       active = false
     }
